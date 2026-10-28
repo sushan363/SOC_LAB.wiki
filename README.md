@@ -59,18 +59,17 @@ This wiki documents the architecture, disk layout, OS preparation, and installat
 
 ## Table of Contents
 
-1. [[Infrastructure Architecture](https://claude.ai/chat/6876ed51-4a56-497f-9173-440d7b6fb90b#1-infrastructure-architecture)](#1-infrastructure-architecture)
-2. [[Disk Partitioning Blueprint](https://claude.ai/chat/6876ed51-4a56-497f-9173-440d7b6fb90b#2-disk-partitioning-blueprint)](#2-disk-partitioning-blueprint)
-3. [[Base OS Preparation](https://claude.ai/chat/6876ed51-4a56-497f-9173-440d7b6fb90b#3-base-os-preparation)](#3-base-os-preparation)
-4. [[Splunk SOAR: Accounts and Filesystem](https://claude.ai/chat/6876ed51-4a56-497f-9173-440d7b6fb90b#4-splunk-soar-accounts-and-filesystem)](#4-splunk-soar-accounts-and-filesystem)
-5. [[Splunk SOAR: Installation](https://claude.ai/chat/6876ed51-4a56-497f-9173-440d7b6fb90b#5-splunk-soar-installation)](#5-splunk-soar-installation)
-6. [[Splunk Enterprise (SIEM) Installation](https://claude.ai/chat/6876ed51-4a56-497f-9173-440d7b6fb90b#6-splunk-enterprise-siem-installation)](#6-splunk-enterprise-siem-installation)
-7. [[Service Management Cheat Sheet](https://claude.ai/chat/6876ed51-4a56-497f-9173-440d7b6fb90b#7-service-management-cheat-sheet)](#7-service-management-cheat-sheet)
-8. [[Integrating Splunk with SOAR](https://claude.ai/chat/6876ed51-4a56-497f-9173-440d7b6fb90b#8-integrating-splunk-with-soar)](#8-integrating-splunk-with-soar)
-9. [[Loading Apps in SOAR](https://claude.ai/chat/6876ed51-4a56-497f-9173-440d7b6fb90b#9-loading-apps-in-soar)](#9-loading-apps-in-soar)
-10. [[Lab Baseline Summary](https://claude.ai/chat/6876ed51-4a56-497f-9173-440d7b6fb90b#10-lab-baseline-summary)](#10-lab-baseline-summary)
-11. [[Troubleshooting and Gotchas](https://claude.ai/chat/6876ed51-4a56-497f-9173-440d7b6fb90b#11-troubleshooting-and-gotchas)](#11-troubleshooting-and-gotchas)
-
+1. [[Infrastructure Architecture]
+2. [[Disk Partitioning Blueprint]
+3. [[Base OS Preparation]
+4. [[Splunk SOAR: Accounts and Filesystem]
+5. [[Splunk SOAR: Installation]
+6. [[Splunk Enterprise (SIEM) Installation]
+7. [[Service Management Cheat Sheet]
+8. [[Integrating Splunk with SOAR]
+9. [[Loading Apps in SOAR]
+10. [[Lab Baseline Summary]
+11. [[Troubleshooting and Gotchas]
 ---
 
 ## 1. Infrastructure Architecture
