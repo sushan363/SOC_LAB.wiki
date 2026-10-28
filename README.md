@@ -7,19 +7,6 @@ Welcome to the Splunk-soar- wiki!
 </blockquote>
 <p>This wiki documents the architecture, disk layout, OS preparation, and installation steps for a co-located <strong>Splunk Enterprise (SIEM)</strong> and <strong>Splunk SOAR (On-Premises, unprivileged)</strong> home lab, plus the integration between the two.</p>
 <h2>Table of Contents</h2>
-<ol>
-<li><a href="https://claude.ai/chat/6876ed51-4a56-497f-9173-440d7b6fb90b#1-infrastructure-architecture">Infrastructure Architecture</a></li>
-<li><a href="https://claude.ai/chat/6876ed51-4a56-497f-9173-440d7b6fb90b#2-disk-partitioning-blueprint">Disk Partitioning Blueprint</a></li>
-<li><a href="https://claude.ai/chat/6876ed51-4a56-497f-9173-440d7b6fb90b#3-base-os-preparation">Base OS Preparation</a></li>
-<li><a href="https://claude.ai/chat/6876ed51-4a56-497f-9173-440d7b6fb90b#4-splunk-soar-accounts-and-filesystem">Splunk SOAR: Accounts and Filesystem</a></li>
-<li><a href="https://claude.ai/chat/6876ed51-4a56-497f-9173-440d7b6fb90b#5-splunk-soar-installation">Splunk SOAR: Installation</a></li>
-<li><a href="https://claude.ai/chat/6876ed51-4a56-497f-9173-440d7b6fb90b#6-splunk-enterprise-siem-installation">Splunk Enterprise (SIEM) Installation</a></li>
-<li><a href="https://claude.ai/chat/6876ed51-4a56-497f-9173-440d7b6fb90b#7-service-management-cheat-sheet">Service Management Cheat Sheet</a></li>
-<li><a href="https://claude.ai/chat/6876ed51-4a56-497f-9173-440d7b6fb90b#8-integrating-splunk-with-soar">Integrating Splunk with SOAR</a></li>
-<li><a href="https://claude.ai/chat/6876ed51-4a56-497f-9173-440d7b6fb90b#9-loading-apps-in-soar">Loading Apps in SOAR</a></li>
-<li><a href="https://claude.ai/chat/6876ed51-4a56-497f-9173-440d7b6fb90b#10-lab-baseline-summary">Lab Baseline Summary</a></li>
-<li><a href="https://claude.ai/chat/6876ed51-4a56-497f-9173-440d7b6fb90b#11-troubleshooting-and-gotchas">Troubleshooting and Gotchas</a></li>
-</ol>
 <hr>
 <h2>1. Infrastructure Architecture</h2>
 <h3>System Profile</h3>
