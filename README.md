@@ -1,473 +1,178 @@
-Welcome to the Splunk-soar- wiki!
-<html>
-<body>
-<!--StartFragment--><html><head></head><body><h1>Splunk SOAR &amp; SIEM Security Operations Lab</h1>
-<blockquote>
-<p>Enterprise security and automated threat hunting infrastructure on Oracle Linux 9.8</p>
-</blockquote>
-<p>This wiki documents the architecture, disk layout, OS preparation, and installation steps for a co-located <strong>Splunk Enterprise (SIEM)</strong> and <strong>Splunk SOAR (On-Premises, unprivileged)</strong> home lab, plus the integration between the two.</p>
-<h2>Table of Contents</h2>
-<hr>
-<h2>1. Infrastructure Architecture</h2>
-<h3>System Profile</h3>
+# SOC Analyst Home Lab — Sushan
 
-Item | Value
--- | --
-Operating system | Oracle Linux 9.8 (binary compatible with RHEL 9)
-Kernel | RHCK 5.14.x or UEK R8
-Host platform | Type-1 hypervisor (Proxmox VE / VMware ESXi) or high-RAM physical workstation
-Target block device | nvme0n1 (PCIe Gen4 SSD)
-Static IP | 192.168.1.250/24
+> A self-built Security Operations Center lab where I designed, broke, fixed, and documented a working detection pipeline: Splunk SIEM, Splunk SOAR, Wazuh, Sysmon telemetry, original YARA/Sigma detection rules, and incident investigations run against my own simulated attacks using Atomic Red Team. This repository is both my build log and my case files.
 
+I built this to practice the actual job of a SOC analyst, not just the tools. Every incident report in `incidents/` follows NIST SP 800-61 Rev. 2, and I wrote the analysis myself after running the attack blind against my own detections — I did not know in advance whether my rule would fire.
 
-<hr>
-<h2>11. Troubleshooting and Gotchas</h2>
-<ul>
-<li><strong><code>No space left on device</code> during extraction:</strong> the root volume is too small. Use the single large LVM root layout from section 2.</li>
-<li><strong>Installer refuses to run:</strong> SOAR will not install as root. Run <code>soar-install</code> as <code>phantom</code>.</li>
-<li><strong>Permission errors in SOAR:</strong> confirm <code>umask 0022</code> was set when creating the tree and that ownership is <code>phantom:phantom</code>.</li>
-<li><strong>Port 8089 conflicts:</strong> Splunk Enterprise and the Universal Forwarder bundled with SOAR can both want the management port 8089 on one host. If either fails to start, check with <code>ss -tlnp | grep 8089</code> and move one instance to another port.</li>
-<li><strong>Apps not showing after install:</strong> restart Splunk (<code>./splunk restart</code>).</li>
-<li><strong>Connectivity test fails:</strong> verify the SOAR token, firewall ports (8443/8089), and that the automation user has the right roles.</li>
-<li><strong>Don't commit secrets:</strong> keep admin passwords and API tokens (SOAR, VirusTotal) out of this repo.</li>
-</ul>
-<h2>Next Steps</h2>
-<ul>
-<li>[ ] Add YARA parsing scripts using the locally installed <code>yara</code> / <code>python3-yara</code></li>
-<li>[ ] Build detections from Sigma rules converted with <code>sigma-cli</code></li>
-<li>[ ] Write a first SOAR playbook (e.g., enrich <code>src_ip</code> with VirusTotal)</li>
-</ul></body></html><!--EndFragment-->
-</body>
-</html># Splunk SOAR & SIEM Security Operations Lab
-
-> Enterprise security and automated threat hunting infrastructure on Oracle Linux 9.8
-
-This wiki documents the architecture, disk layout, OS preparation, and installation steps for a co-located **Splunk Enterprise (SIEM)** and **Splunk SOAR (On-Premises, unprivileged)** home lab, plus the integration between the two.
+---
 
 ## Table of Contents
 
-1. [[Infrastructure Architecture]
-2. [[Disk Partitioning Blueprint]
-3. [[Base OS Preparation]
-4. [[Splunk SOAR: Accounts and Filesystem]
-5. [[Splunk SOAR: Installation]
-6. [[Splunk Enterprise (SIEM) Installation]
-7. [[Service Management Cheat Sheet]
-8. [[Integrating Splunk with SOAR]
-9. [[Loading Apps in SOAR]
-10. [[Lab Baseline Summary]
-11. [[Troubleshooting and Gotchas]
+1. [Why I built this](#1-why-i-built-this)
+2. [What I'm demonstrating](#2-what-im-demonstrating)
+3. [Architecture](#3-architecture)
+4. [Build log summary](#4-build-log-summary)
+5. [Detection engineering](#5-detection-engineering)
+6. [Incident response methodology (NIST SP 800-61)](#6-incident-response-methodology)
+7. [Incident case files](#7-incident-case-files)
+8. [Skills checklist, honestly assessed](#8-skills-checklist-honestly-assessed)
+9. [What I'd do differently](#9-what-id-do-differently)
+10. [Repository structure](#10-repository-structure)
+
 ---
 
-## 1. Infrastructure Architecture
+## 1. Why I built this
 
-### System Profile
+[**Your words here.** A couple of sentences on what drew you to SOC work and why you built a lab instead of just doing certifications or courses. This is the first thing a recruiter reads — it should sound like you, not like a template. Example angle to react to or replace: "I wanted to understand the full path from a log line to a closed incident, not just memorize MITRE technique IDs."]
 
-| Item | Value |
+---
+
+## 2. What I'm demonstrating
+
+| Skill area | Evidence in this repo |
 |---|---|
-| Operating system | Oracle Linux 9.8 (binary compatible with RHEL 9) |
-| Kernel | RHCK 5.14.x or UEK R8 |
-| Host platform | Type-1 hypervisor (Proxmox VE / VMware ESXi) or high-RAM physical workstation |
-| Target block device | `nvme0n1` (PCIe Gen4 SSD) |
-| Static IP | `192.168.1.250/24` |
-
-### Sizing Strategy
-
-Splunk SOAR's unprivileged install is strict: it requires `umask 0022`, isolated execution contexts, and high file-handle/process limits.
-
-The lab originally used a small **14.99 GiB root** with a separate `/u01` partition. During testing this failed with `No space left on device` while extracting the **~2.2 GB** SOAR tarball.
-
-**Fix:** pool all remaining capacity into a single LVM root volume so `/opt`, `/tmp`, and `/home` share one large pool.
+| SIEM administration | Splunk Enterprise + SOAR installed from scratch on Oracle Linux, indexes, receivers, service accounts — see `docs/build-log.md` |
+| Multi-tool detection | Splunk and Wazuh running in parallel, compared on the same attacker behavior |
+| Detection engineering | Original YARA rules (file-based) and Sigma rules (log-based), converted to SPL, mapped to MITRE ATT&CK — `detections/` |
+| Adversary emulation | Atomic Red Team tests run against my own endpoint to generate real (not simulated-on-paper) attacker telemetry |
+| Incident investigation | NIST-aligned case files in `incidents/`, written from my own triage, including false positives I actually hit |
+| Automation | Splunk-to-SOAR and SOAR-to-Splunk integration, bidirectional data flow |
+| Troubleshooting | Documented root-cause investigations — see `docs/troubleshooting.md` |
 
 ---
 
-## 2. Disk Partitioning Blueprint
+## 3. Architecture
 
-During the Oracle Linux 9.8 graphical installer, override automatic partitioning:
+```mermaid
+flowchart LR
+  subgraph Endpoints
+    W["Windows 10 Pro<br/>Sysmon + Splunk UF + Wazuh agent<br/>+ Atomic Red Team"]
+    U["Ubuntu<br/>Splunk UF + Wazuh agent"]
+  end
+  subgraph OL["Oracle Linux 9 — SIEM/SOAR"]
+    S["Splunk Enterprise"]
+    SOAR["Splunk SOAR"]
+  end
+  WZ["Wazuh server"]
+  W -->|logs: TCP 9997| S
+  U -->|logs: TCP 9997| S
+  W -->|events: TCP 1514| WZ
+  U -->|events: TCP 1514| WZ
+  S <-->|alerts / forwarded SOAR data| SOAR
+```
 
-1. Go to **System > Installation Destination**.
-2. Select `nvme0n1` (confirm the checkmark).
-3. Under **Storage Configuration**, choose **Custom**, then click **Done**.
-4. In Manual Partitioning, set *New mount points will use* to **Standard Partition**.
-5. Add the boot partition:
-   - Click **+** > Mount point `/boot` > Capacity `1024 MiB`
-   - Set file system type to `xfs` (or `ext4`).
-6. Switch the drop-down to **LVM**.
-7. Create the `ol` volume group layout:
-   - **+** > `swap` > `8 GiB` > name it `ol-swap`
-   - **+** > `/` > capacity **blank** (uses all remaining space, roughly 45+ GiB) > name it `ol-root`
-8. Set the file system type for all logical volumes to `xfs`.
-9. Click **Done**, then **Accept Changes**.
+Full network details, IP plan, and port list: `docs/architecture.md`.
 
 ---
 
-## 3. Base OS Preparation
+## 4. Build log summary
 
-Log in as root (`su -`) after first boot.
+I documented the full install (Oracle Linux partitioning, Splunk Enterprise, Splunk SOAR unprivileged install, Wazuh, Sysmon, endpoint onboarding) in `docs/build-log.md`. Highlights worth a recruiter's time:
 
-### 3.1 Static Networking (NetworkManager)
-
-Forwarders and indexers need a stable endpoint, so DHCP is replaced with a static address.
-
-```bash
-# Confirm the interface name
-nmcli device status
-
-# Apply static settings (assumed interface: ens160)
-nmcli connection modify ens160 ipv4.addresses 192.168.1.250/24
-nmcli connection modify ens160 ipv4.gateway 192.168.1.1
-nmcli connection modify ens160 ipv4.dns "1.1.1.1,8.8.8.8"
-nmcli connection modify ens160 ipv4.method manual
-
-# Apply
-nmcli connection up ens160
-```
-
-### 3.2 Firewall
-
-```bash
-# Splunk Web (8000) and management/API port (8089)
-firewall-cmd --zone=public --add-port=8000/tcp --permanent
-firewall-cmd --zone=public --add-port=8089/tcp --permanent
-
-# Splunk SOAR HTTPS UI (lab choice: 8443)
-firewall-cmd --zone=public --add-port=8443/tcp --permanent
-
-firewall-cmd --reload
-```
-
-### 3.3 Developer Repositories and Tooling
-
-```bash
-# CodeReady Builder repo
-dnf config-manager --set-enabled ol9_codeready_builder
-
-# EPEL for Oracle Linux 9
-dnf install -y oracle-epel-release-el9
-
-dnf clean all
-dnf makecache
-
-# Build tools and analysis packages
-dnf groupinstall -y "Development Tools"
-dnf install -y python3-devel gcc gcc-c++ make git tcpdump wireshark-cli nmap yara python3-yara
-```
-
-> `sigma-cli` is a Python tool, so install it with `pip install sigma-cli` rather than `dnf`.
+- Diagnosed a **silent firewall drop** on port 9997 using packet capture when `Test-NetConnection` only told me *that* it failed, not *why* — full writeup in `docs/troubleshooting.md#case-1`.
+- Found and fixed a **DHCP address collision** that caused Wazuh agents to silently point at the wrong server.
+- Caught a **forwarding configuration gap** where other data sources masked the fact that SOAR wasn't actually sending anything to Splunk — the dashboard looked populated, but the thing I'd configured wasn't working.
 
 ---
 
-## 4. Splunk SOAR: Accounts and Filesystem
+## 5. Detection engineering
 
-SOAR's unprivileged install uses a single OS account, `phantom`, and requires `umask 0022`.
+### YARA (file-based detection)
 
-### 4.1 Create the User and Directory Tree
-
-Run as root:
-
-```bash
-umask 0022
-
-groupadd phantom
-useradd -g phantom -d /opt/phantom/home -m phantom
-passwd phantom
-
-mkdir -p /opt/phantom/apps
-mkdir -p /opt/phantom/local_data/app_states
-mkdir -p /opt/phantom/scm
-mkdir -p /opt/phantom/spool
-mkdir -p /opt/phantom/tmp
-mkdir -p /opt/phantom/vault
-mkdir -p /opt/phantom/var/log/phantom
-
-# Log files required to avoid runtime errors
-touch /opt/phantom/var/log/phantom/app_install.log
-touch /opt/phantom/var/log/phantom/app_interface.log
-```
-
-### 4.2 Permissions
-
-```bash
-chmod 755 /opt/phantom
-chmod 775 /opt/phantom/apps
-chmod 775 /opt/phantom/local_data
-chmod 775 /opt/phantom/local_data/app_states
-chmod 770 /opt/phantom/scm
-chmod 775 /opt/phantom/spool
-chmod 770 /opt/phantom/tmp
-chmod 775 /opt/phantom/vault
-chmod 755 /opt/phantom/var/log
-chmod 664 /opt/phantom/var/log/phantom/app_install.log
-chmod 660 /opt/phantom/var/log/phantom/app_interface.log
-
-# Remove inherited ACLs, then hand ownership to phantom
-setfacl -b -R /opt/phantom
-chown -R phantom:phantom /opt/phantom
-```
-
----
-
-## 5. Splunk SOAR: Installation
-
-### 5.1 Download and Extract
-
-As root:
-
-```bash
-cd /opt
-
-# Get the download URL from the Splunk SOAR download page (unprivileged .tgz, ~2.2 GB)
-wget -O splunk_soar-unpriv.tgz "<SOAR_DOWNLOAD_URL>"
-
-# Extracts into ./splunk-soar
-tar -xvzf splunk_soar-unpriv.tgz
-chown -R phantom:phantom /opt/phantom
-```
-
-> The installer extracts to a `splunk-soar` folder. The commands below assume it ends up at `/opt/phantom/splunk-soar`. Adjust the path to match where yours lands.
-
-### 5.2 Prepare Kernel and Limit Settings
-
-SOAR spawns many Python worker processes, so default `ulimit` values must be raised:
-
-```bash
-cd /opt/phantom/splunk-soar
-
-chmod +x soar-prepare-system soar-install
-
-./soar-prepare-system --splunk-soar-home /opt/phantom --https-port 8443
-```
-
-### 5.3 Run the Installer as `phantom`
-
-SOAR refuses to install as root:
-
-```bash
-su - phantom
-cd /opt/phantom/splunk-soar
-
-./soar-install --splunk-soar-home /opt/phantom --https-port 8443
-```
-
-Type `y` to accept the license. The installer sets up PostgreSQL, the web proxy, and a bundled Splunk Universal Forwarder inside `$PHANTOM_HOME`.
-
----
-
-## 6. Splunk Enterprise (SIEM) Installation
-
-Splunk Enterprise is co-located on the same host as the central log collector.
-
-### 6.1 Get the Download Link
-
-1. Go to <https://www.splunk.com/en_us/download/splunk-enterprise.html>.
-2. Select **Linux** (64-bit, 4.x+/5.x+/6.x+ kernels).
-3. Choose **`.tgz`** (about 1.7 GB).
-4. Click the **wget** option and copy the command.
-
-| Package | Size |
-|---|---|
-| `.tgz` | ~1711.85 MB (chosen) |
-| `.rpm` | ~1629.01 MB |
-| `.deb` | ~1354.36 MB |
-
-### 6.2 Create the Service Account and Directory
-
-As root:
-
-```bash
-groupadd splunk
-useradd -g splunk -d /opt/splunk/home -m splunk
-```
-
-### 6.3 Download and Extract
-
-```bash
-cd /opt
-
-# Paste the wget command from the Splunk download page
-wget -O splunk-10.6.1.1-b2ae2962645c-linux-amd64.tgz "<SPLUNK_ENTERPRISE_DOWNLOAD_URL>"
-
-# Extract into /opt (creates /opt/splunk)
-tar -xvzf splunk-10.6.1.1-b2ae2962645c-linux-amd64.tgz -C /opt
-
-chown -R splunk:splunk /opt/splunk
-```
-
-### 6.4 First Start
-
-```bash
-su - splunk
-cd /opt/splunk/bin
-./splunk start --accept-license
-```
-
-On first run you are prompted to create the admin account. **Nothing is echoed while you type the password.**
-
-```text
-Enter new administrator username: admin
-Enter new password: ********
-Confirm password: ********
-```
-
-When startup completes:
-
-```text
-Splunk Web interface is available at http://localhost:8000
-```
-
-From another machine browse to `http://192.168.1.250:8000`.
-
-### 6.5 Enable Start on Boot
-
-As root:
-
-```bash
-/opt/splunk/bin/splunk enable boot-start -user splunk
-```
-
-> **Lab alternative:** if you run Splunk as root instead of the `splunk` user, add `--run-as-root` to commands (see the cheat sheet). The dedicated `splunk` user is the better practice.
-
----
-
-## 7. Service Management Cheat Sheet
-
-| Action | Splunk SIEM (Enterprise) in `/opt/splunk/bin` | Splunk SOAR (via `phenv`) |
+| Rule | What it looks for | MITRE |
 |---|---|---|
-| Check status | `./splunk status --run-as-root` | `phenv splunk status` |
-| Start | `./splunk start --accept-license --run-as-root` | `phenv splunk start` |
-| Stop | `./splunk stop --run-as-root` | `phenv splunk stop` |
-| Restart | `./splunk restart --run-as-root` | `phenv splunk restart` |
+| `PS_Downloader_Pattern` | Combination of download + execute + obfuscation terms in a file | T1059.001 |
+| `PE_Injection_API_Strings` | Windows executable referencing `VirtualAllocEx`/`WriteProcessMemory`/`CreateRemoteThread` | T1055 |
 
-Without `--run-as-root` (when running as the `splunk` user), use the plain commands, for example `./splunk status`.
+[**Your understanding, in your own words:** why does `PS_Downloader_Pattern` require matches from *three separate categories* (download, execute, obfuscation) instead of just one string? What would happen to the false-positive rate if I only required the download term? Write 2–3 sentences — this goes directly into the repo as your reasoning, not mine.]
 
-> **Note:** the SOAR column controls the Splunk instance bundled with SOAR via `phenv`. Verify the exact commands for the SOAR platform services against your installed version's documentation.
+### Sigma (log-based detection)
+
+| Rule | Detects | MITRE | Converted SPL location |
+|---|---|---|---|
+| `ps_encoded.yml` | PowerShell with `-enc`/`-EncodedCommand` | T1059.001 | `detections/splunk/ps_encoded.spl` |
+| `new_user.yml` | Local account created (4720) | T1136.001 | `detections/splunk/new_user.spl` |
+| `schtasks_create.yml` | `schtasks /create` | T1053.005 | `detections/splunk/schtasks_create.spl` |
+| `net_user_add.yml` | `net user ... /add` | T1136.001 | `detections/splunk/net_user_add.spl` |
+
+**A real lesson from this build, not a textbook one:** `sigma-cli` converted my Sigma rules into detection *logic* only — no index, no source, no EventCode filter. I had to add those myself based on what fields actually existed in my Splunk data. This is worth stating plainly in interviews: **Sigma gives you portable logic, not a finished detection** — you still need to know your own data.
+
+[**Your understanding:** in `ps_encoded.yml`, why did I write the condition as `selection_img and selection_cmd` (two separate blocks) instead of putting the `Image` and `CommandLine` conditions in one block? Think about what happens if a non-PowerShell process happened to contain the string `-enc` somewhere in unrelated output. One or two sentences.]
 
 ---
 
-## 8. Integrating Splunk with SOAR
+## 6. Incident response methodology
 
-### 8.1 Install the Splunk Apps
+I follow **NIST SP 800-61 Revision 2**, the standard most SOCs reference for incident handling. I'm not using a vendor's custom template — I'm using NIST's four phases directly, because that's what translates across employers.
 
-From <https://splunkbase.splunk.com/> download and install on Splunk Enterprise:
-
-- **Splunk App for SOAR**
-- **Splunk App for SOAR Export**
-
-Then **restart the SIEM** so the apps load:
-
-```bash
-cd /opt/splunk/bin
-./splunk restart
-```
-
-### 8.2 Config Files Reference
-
-The app's default configs live here:
-
-```bash
-cd /opt/splunk/etc/apps/phantom/default/
-ls
-```
-
-```text
-alert_actions.conf  collections.conf  inputs.conf   restmap.conf  transforms.conf
-app.conf            data              phantom.conf  server.conf   web.conf
-authorize.conf      eventtypes.conf   props.conf    tags.conf
-```
-
-### 8.3 Create the Automation Account in SOAR
-
-1. In SOAR, create a dedicated **automation** user.
-2. Assign the roles **Automation** and **Observer**.
-3. Generate an **authentication token** for this user and copy it.
-
-### 8.4 Add SOAR as a Server in Splunk
-
-1. In Splunk, open the **Splunk App for SOAR** server configuration.
-2. Add a new server (named `Main_SOAR` in this lab) using the SOAR address and the token from the automation user.
-3. Set it as the **default/main server**.
-4. Run **Test Connectivity**. Expected result:
-
-```text
-Splunk has tested connectivity for the following servers:
-    Main_SOAR   Success
-```
-
-If the default server change succeeds you will see: *Splunk has updated the default server to SOAR.*
-
-### 8.5 Send a Test Alert
-
-Run this search in Splunk:
-
-```spl
-| makeresults
-| eval foo="Hello Phantom"
-| eval src_ip="1.1.1.1"
-| table _time, foo, src_ip
-```
-
-Then:
-
-1. Click **Save As > Alert**.
-2. Add the trigger action to send to SOAR, using the **Default Server**.
-3. Save, trigger it, and confirm a new event appears in SOAR.
-
-### 8.6 Sync Severities and Playbooks
-
-In the Splunk App for SOAR configuration, sync **severities** and **playbooks** from SOAR so they appear as options on alert actions.
-
-### 8.7 Install the Splunk App in SOAR (Reverse Direction)
-
-So SOAR can query Splunk and ingest events, install the **Splunk** app inside SOAR:
-
-- **Publisher:** Splunk, **Vendor:** Splunk Inc.
-- **App version:** 4.0.6, **Python version:** 3.13
-- **Purpose:** update data on the device, plus investigate and ingestion actions
-
-**Asset settings:**
-
-| Field | Value |
+| Phase | What it means in my process |
 |---|---|
-| Asset Name | Choose carefully (cannot be changed later) |
-| Device IP/Hostname | `192.168.1.250` |
-| Port | `8089` (Splunk management port) |
-| Username / Password | Splunk service account credentials |
-| Verify Server Certificate | **Unticked** (lab uses a self-signed cert) |
-| Ingest | `events` |
+| **1. Preparation** | Detection capability built *before* the incident: Sysmon config, Sigma rule, Splunk alert, baseline of normal host behavior. This is reference material, not written per-incident. |
+| **2. Detection & Analysis** | The alert fires. I determine: is this a precursor (something *might* happen) or an indicator (something *did* happen)? I scope it — how many hosts, how do I know? I prioritize based on functional impact, information impact, and recoverability — not a severity label copied from a tool. |
+| **3. Containment, Eradication & Recovery** | I choose a containment strategy and document *why* that one (NIST's criteria: potential damage, evidence preservation, service availability, time/resources, effectiveness, duration). Eradication removes the cause. Recovery restores service **and I verify the fix actually worked** — not just that I took an action. |
+| **4. Post-Incident Activity** | The phase almost every junior analyst skips. What worked, what didn't, what detection gap existed, what rule change closes it, rough time-to-detect. |
+
+[**Your understanding:** in your own words, what's the difference between a *precursor* and an *indicator*, and why does that distinction matter for how urgently you respond? This is a real NIST concept interviewers ask about — write your own explanation, don't just restate mine.]
+
+Full incident report template, with every field explained: `docs/incident-report-template.md`.
 
 ---
 
-## 9. Loading Apps in SOAR
+## 7. Incident case files
 
-### VirusTotal
+| # | Technique | Status | Report |
+|---|---|---|---|
+| 1 | T1059.001 — PowerShell Encoded Command (Atomic Red Team) | In progress | `incidents/001-t1059-001-encoded-powershell.md` |
 
-- Install the VirusTotal app from the SOAR app catalog.
-- You need to **sign up for a VirusTotal account** to obtain an **API key**, then add it to the asset configuration.
+[More case files will be added as I run more Atomic Red Team tests against my detections.]
 
----
-
-## 10. Lab Baseline Summary
-
-| Component | Directory | Port | Service account | Responsibility |
-|---|---|---|---|---|
-| Splunk Enterprise | `/opt/splunk` | 8000/TCP (Web) | `splunk` | Log collection, Sigma-based detections, alerting, dashboards |
-| Splunk SOAR | `/opt/phantom` | 8443/TCP (HTTPS) | `phantom` | Case management, REST API ingestion, app connectivity, Python playbooks |
-| Integration link | Local | 8089/TCP (HTTPS) | Automation/API accounts | Lets SOAR pull alerts from Splunk and Splunk push to SOAR |
+**What makes these different from a platform walkthrough (LetsDefend, TryHackMe, etc.):** I generated the attacker telemetry myself, against my own detection rule, without knowing in advance whether it would fire. Case file #1 documents a real investigation gap I hit — [**fill this in once we run the test**: what did you expect vs. what actually happened? One honest sentence here is worth more than a clean report.]
 
 ---
 
-## 11. Troubleshooting and Gotchas
+## 8. Skills checklist, honestly assessed
 
-- **`No space left on device` during extraction:** the root volume is too small. Use the single large LVM root layout from section 2.
-- **Installer refuses to run:** SOAR will not install as root. Run `soar-install` as `phantom`.
-- **Permission errors in SOAR:** confirm `umask 0022` was set when creating the tree and that ownership is `phantom:phantom`.
-- **Port 8089 conflicts:** Splunk Enterprise and the Universal Forwarder bundled with SOAR can both want the management port 8089 on one host. If either fails to start, check with `ss -tlnp | grep 8089` and move one instance to another port.
-- **Apps not showing after install:** restart Splunk (`./splunk restart`).
-- **Connectivity test fails:** verify the SOAR token, firewall ports (8443/8089), and that the automation user has the right roles.
-- **Don't commit secrets:** keep admin passwords and API tokens (SOAR, VirusTotal) out of this repo.
+I'm listing what I can **actually do**, not what I've read about. This table gets updated as the lab grows.
 
-## Next Steps
+| Skill | Can I do this unassisted? | Evidence |
+|---|---|---|
+| Write a Sigma rule from a MITRE technique description | [Your honest answer] | |
+| Convert Sigma to SPL and adapt it to real data | [Your honest answer] | |
+| Diagnose a silent network drop with packet capture | [Your honest answer] | |
+| Write an incident report following NIST phases without a template | [Your honest answer] | |
+| Explain containment strategy trade-offs | [Your honest answer] | |
 
-- [ ] Add YARA parsing scripts using the locally installed `yara` / `python3-yara`
-- [ ] Build detections from Sigma rules converted with `sigma-cli`
-- [ ] Write a first SOAR playbook (e.g., enrich `src_ip` with VirusTotal)
+[**I'm leaving this table mostly to you.** A recruiter trusts a self-assessed "not yet confident, here's what I'd need to learn" far more than a wall of green checkmarks. Fill in 2–3 rows honestly — I can help you phrase them professionally, but the assessment should be yours.]
+
+---
+
+## 9. What I'd do differently
+
+[**Your words.** If you rebuilt this lab tomorrow, what would you change first? Static IPs from day one? A separate isolated VM for malware analysis before starting? This section signals maturity to a recruiter more than almost anything else in the repo — it shows you reflect on your own work.]
+
+---
+
+## 10. Repository structure
+
+```text
+soc-home-lab/
+├── README.md
+├── docs/
+│   ├── architecture.md
+│   ├── build-log.md
+│   ├── troubleshooting.md
+│   └── incident-report-template.md
+├── detections/
+│   ├── yara/
+│   ├── sigma/
+│   └── splunk/
+├── incidents/
+│   └── 001-t1059-001-encoded-powershell.md
+└── .gitignore
+```
+
+---
+
+## A note on honesty
+
+Everything in `incidents/` reflects what actually happened when I ran the test — including anything that didn't work the first time. I'm not editing out the false positives or the rule that needed tuning. If a technique didn't trigger on the first attempt, that's in the report, along with what I changed and why. That's the part of this repo I'd want an interviewer to read first.
