@@ -1,4 +1,4 @@
-# SOC Analyst Home Lab — Sushan
+# SOC Analyst Home Lab 
 
 > A self-built Security Operations Center lab where I designed, broke, fixed, and documented a working detection pipeline: Splunk SIEM, Splunk SOAR, Wazuh, Sysmon telemetry, original YARA/Sigma detection rules, and incident investigations run against my own simulated attacks using Atomic Red Team. This repository is both my build log and my case files.
 
