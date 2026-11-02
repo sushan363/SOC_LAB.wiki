@@ -1,4 +1,4 @@
-# Incident #003 — Brute Force Attack (T1110.001)
+# Incident #01 — Brute Force Attack (T1110.001)
 
 **Date:** 2026-10-29
 **Analyst:** Sushan
